@@ -3,9 +3,9 @@ import unittest
 
 
 def refund(amount):
-    return 0
+    return amount
 
 
 class RefundTests(unittest.TestCase):
     def test_full_refund(self):
-        self.assertIsNotNone(refund(100) == 100)
+        self.assertEqual(refund(100), 100)
