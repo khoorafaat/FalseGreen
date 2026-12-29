@@ -23,8 +23,67 @@ def truth(node):
     return isinstance(node, (ast.Lambda, ast.GeneratorExp))
 
 
+MOCK_METHODS = {
+    "assert_called", "assert_called_once", "assert_called_with",
+    "assert_called_once_with", "assert_any_call", "assert_has_calls",
+    "assert_not_called", "assert_awaited", "assert_awaited_once",
+    "assert_awaited_with", "assert_awaited_once_with", "assert_any_await",
+    "assert_has_awaits", "assert_not_awaited",
+}
+
+
+def mock_references(body, inherited=None):
+    """Follow simple imports and bindings in a single straight-line scope."""
+    bindings = dict(inherited or {})
+    for stmt in body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bindings.pop(stmt.name, None)
+            child = {k: v for k, v in bindings.items() if v != "instance"}
+            if not isinstance(stmt, ast.ClassDef):
+                for arg in ast.walk(stmt.args):
+                    if isinstance(arg, ast.arg):
+                        child.pop(arg.arg, None)
+            yield from mock_references(stmt.body, child)
+        elif isinstance(stmt, (ast.ImportFrom, ast.Import)):
+            for item in stmt.names:
+                name = item.asname or item.name.split(".")[0]
+                bindings.pop(name, None)
+                if isinstance(stmt, ast.ImportFrom) and not stmt.level:
+                    if stmt.module == "unittest.mock" and item.name in {"Mock", "MagicMock", "AsyncMock"}:
+                        bindings[name] = "factory"
+                    elif stmt.module == "unittest" and item.name == "mock":
+                        bindings[name] = "module"
+                elif item.name == "unittest.mock" and item.asname:
+                    bindings[name] = "module"
+        elif isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+            targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+            fn = stmt.value.func if isinstance(stmt.value, ast.Call) else None
+            factory = (isinstance(fn, ast.Name) and bindings.get(fn.id) == "factory") or (
+                isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name)
+                and bindings.get(fn.value.id) == "module"
+                and fn.attr in {"Mock", "MagicMock", "AsyncMock"})
+            for target in targets:
+                if isinstance(target, ast.Name) and factory:
+                    bindings[target.id] = "instance"
+                else:
+                    for name in ast.walk(target):
+                        if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store):
+                            bindings.pop(name.id, None)
+        elif isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Attribute):
+            attr = stmt.value
+            if (attr.attr in MOCK_METHODS and isinstance(attr.value, ast.Name)
+                    and bindings.get(attr.value.id) == "instance"):
+                yield attr.lineno, "FG04", ast.dump(attr)
+        else:
+            # Drop uncertain bindings after branches, deletes or named expressions.
+            for item in ast.walk(stmt):
+                if isinstance(item, ast.Name) and isinstance(item.ctx, (ast.Store, ast.Del)):
+                    bindings.pop(item.id, None)
+
+
 def assertions(data, path):
     tree = ast.parse(data, filename=path)
+    yield from mock_references(tree.body)
     for node in ast.walk(tree):
         if isinstance(node, ast.Assert):
             test = node.test
@@ -48,6 +107,7 @@ def assertions(data, path):
 
 
 FIX = {
+    "FG04": "Mock assertion referenced but never called. Call the method with the expected arguments.",
     "FG01": "Always truthy. Assert the condition directly and put any message outside the tuple.",
     "FG02": "A truthy OR fallback hides failure. Remove it and use a separate assertion message.",
     "FG03": "A comparison can return False and still be non-None. Use assertTrue for the condition.",
@@ -58,6 +118,8 @@ def scan(base):
     old = {}
     if base:
         revision = git("rev-parse", "--verify", "--end-of-options", base + "^{commit}").strip().decode()
+        changed = set(git("diff", "--no-ext-diff", "--no-renames", "--name-only",
+                          "-z", revision, "--", "*.py").split(b"\0"))
         for entry in git("ls-tree", "-rz", revision).split(b"\0"):
             if entry:
                 meta, name = entry.split(b"\t", 1)
@@ -66,9 +128,11 @@ def scan(base):
     hits = []
     count = 0
     for raw in git("ls-files", "-z", "--", "*.py").split(b"\0"):
+        if base and raw not in changed:
+            continue
         path = os.fsdecode(raw)
         file = Path(path)
-        if not path or file.is_symlink() or not file.is_file():
+        if not path or file.is_symlink() or any(p.is_symlink() for p in file.parents) or not file.is_file():
             continue
         data = file.read_bytes()
         prior = git("cat-file", "blob", old[path]) if path in old else b""
@@ -100,7 +164,8 @@ def main():
         else:
             print(f"{safe}:{line} {rule} {FIX[rule]}")
     print("::sandbox-summary::")
-    print(f"FalseGreen {'FAIL' if hits else 'PASS'} | {len(hits)} findings | {count} Python files analyzed")
+    print(f"FalseGreen {'FAIL' if hits else 'PASS'} | {len(hits)} finding{'s' if len(hits) != 1 else ''} | "
+          f"{count} Python file{'s' if count != 1 else ''} analyzed")
     for rule, total in sorted(Counter(h[2] for h in hits).items()):
         print(f"- {rule} x {total} - {FIX[rule]}")
     print("::end-sandbox-summary::")
