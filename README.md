@@ -1,30 +1,30 @@
 # FalseGreen
 
-A Chainguard Check for Python teams reviewing human or agent-written tests. A checkout function charged 100 instead of 90. Why did the test pass?
+**A Chainguard Check for Python teams reviewing AI-written tests.** Catch an assertion that can never fail, even when the test runner reports success.
+
+[Download the standalone Check](https://raw.githubusercontent.com/khoorafaat/FalseGreen/main/.chainguard/ci.yaml) · [Watch the 48-second replay](https://raw.githubusercontent.com/khoorafaat/FalseGreen/main/FalseGreen-demo.mp4) · [See the two commits on PR #2](https://github.com/khoorafaat/FalseGreen/pull/2/commits)
+
+## Paid. But where is the receipt?
+
+In our Rook rehearsal, a simulated agent wrote this passing test. Checkout never sent the receipt.
 
 ```python
-assert (discount(100) == 90, "wrong price")
+send = Mock()
+self.assertEqual(checkout(send), "paid")
+send.assert_called_once
 ```
 
-Python sees a nonempty tuple. Even when the comparison returns False, the tuple is truthy. Move the message outside the parentheses.
+The last line retrieves a method and discards it. FalseGreen reported **FG04** at `tests/test_receipt.py:14`. Adding parentheses exposed the actual problem. The mock had been called zero times. The repair restored delivery and checked the exact message with `send.assert_called_once_with("receipt")`.
 
-```python
-assert discount(100) == 90, "wrong price"
-```
-
-## Rook track | Can a $0 refund pass a $100 test?
-
-[Watch the 48-second captioned replay](FalseGreen-demo.mp4) or inspect [practice PR #1](https://github.com/khoorafaat/FalseGreen/pull/1). This is a simulated agent edit from December 29, 2026.
-
-| Commit | Local unittest | Hosted FalseGreen |
+| Chainguard rehearsal | First push | Second push |
 | --- | --- | --- |
-| [46f45ec](https://github.com/khoorafaat/FalseGreen/commit/46f45ec) | All 8 passed | Failed with FG03 at tests/test_refund.py line 11 |
-| [daf7fa5](https://github.com/khoorafaat/FalseGreen/commit/daf7fa5) | All 8 passed | Passed |
+| [#2 Missing receipt](https://github.com/khoorafaat/FalseGreen/pull/2) | [3b69deb](https://github.com/khoorafaat/FalseGreen/commit/3b69deb) failed FG04 | [ac6ea54](https://github.com/khoorafaat/FalseGreen/commit/ac6ea54) passed |
+| [#1 Zero refund](https://github.com/khoorafaat/FalseGreen/pull/1) | [46f45ec](https://github.com/khoorafaat/FalseGreen/commit/46f45ec) failed FG03 | [daf7fa5](https://github.com/khoorafaat/FalseGreen/commit/daf7fa5) passed |
 
-The first test asked whether the result of a comparison was different from None. Even False met that condition. When we changed the assertion to compare the amount directly, unittest reported `0 != 100`. Returning the amount fixed the regression.
+Both PRs ran on December 29, 2026, before Checkmate. The local receipt test passed on the first revision and all 14 branch tests passed after the repair.
 
 
-## See it in a minute
+## Try the local discount demo
 
 Run from the repository root with Git and Python 3.12 or 3.13.
 
@@ -65,17 +65,7 @@ The scanner parses tracked .py files without importing them. With CHAINGUARD_BAS
 
 Exit 0 means clean or no applicable files. Exit 1 means findings. Exit 2 indicates a handled scan or configuration error. Up to 50 annotations appear in CI. Additional findings go to the log.
 
-## Why a missing pair of parentheses matters
-
-An agent can write a test that looks like it verifies a notification. The last line below only retrieves a method. Python discards the result, so the test passes even when no email was sent.
-
-```python
-from unittest.mock import Mock
-
-def test_receipt():
-    send = Mock()
-    send.assert_called_once
-```
+## Mock detection limits
 
 FG04 traces direct Mock, MagicMock and AsyncMock constructors from unittest.mock, including imported aliases. It reports discarded assertion methods. It allows calls and references assigned to callbacks. It is a straight-line heuristic. It can miss mocks created in branches, fixtures, decorators or factories. It does not attempt full scope or type inference.
 
@@ -83,6 +73,6 @@ FG04 traces direct Mock, MagicMock and AsyncMock constructors from unittest.mock
 
 Edit tools/falsegreen.py, run `python tools/build_check.py`, then run the tests. A portability test verifies the generated YAML matches the source and executes its embedded scanner in a separate temporary Git repository. The hosted check uses the embedded source only.
 
-## Checkmate preparation
+## Checkmate | Rook
 
 This baseline predates the event. See [the event plan](EVENT.md) for proposed work and evidence still needed.

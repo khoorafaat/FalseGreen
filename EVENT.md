@@ -1,33 +1,32 @@
-# Checkmate | January 28-31, 2027
+# Checkmate submission workspace
 
-Target the coding agent track. Disclose this pre-event Python scanner, demo and tests when submitting. Keep a dated record of changes.
+**Track**  Rook · Checks for AI coding agents
 
-## Substantial event-week work
+**Project**  [FalseGreen](https://github.com/khoorafaat/FalseGreen) · [MIT](LICENSE) · [Standalone workflow](.chainguard/ci.yaml)
 
-- Add a second analysis pass for Python unittest.mock calls. Detect a bare mock.assert_called_once attribute that was referenced but never called. Track mock creation and imports to avoid flagging unrelated attributes. Include counterexamples and line-specific repairs.
-- Test the new rule on an independent Python project. Record setup changes, runtime and any false positives. Compare against the baseline and document the results.
-- Validate with chainctl and run on Chainguard. Keep one public PR showing the failure and subsequent fix on separate commits. Keep the failed run visible.
+**Pitch**  An agent writes a passing test. The customer still gets no receipt. FalseGreen catches Python assertions that look convincing in a diff but never verify the behavior. One YAML file runs on Chainguard Checks, compares the pull request with its base and reports the exact line and a repair. No model keys, external services or project imports are required.
 
-## Demo outline (under three minutes)
+## Verified pre-event work
 
-- 0:00 Show the incorrect checkout price beside the passing test. Explain why an agent reviewing only test status would miss it.
-- 0:25 Open the failed Check on GitHub. Follow the annotation to the assertion and explain tuple truthiness.
-- 0:55 Fix the assertion. Show the test now fails. Correct the discount, push and show both checks passing.
-- 1:35 Show the new event-week rule and a legitimate example it leaves alone.
-- 2:10 Show the two files copied into a second repository. End on the public PR and installation instructions.
+On December 29, 2026, we built four rules, a Git baseline comparison, the standalone workflow, integration tests and a [48-second captioned replay](https://raw.githubusercontent.com/khoorafaat/FalseGreen/main/FalseGreen-demo.mp4). The original refund scenario and the missing receipt were deliberately planted. No customer data was used.
 
-## Submission
+| Practice PR | Failed run | Passed run |
+| --- | --- | --- |
+| [Refund](https://github.com/khoorafaat/FalseGreen/pull/1) | ad0d84d1-0fce-4fc3-8dd4-d6f1b9ebc38b | 36c05b23-9108-4cbe-8a45-582559c09d2a |
+| [Receipt](https://github.com/khoorafaat/FalseGreen/pull/2) | bcef1829-acba-40cb-8ba1-51f9dc9e2e40 | 6223ddd7-5f73-4185-be90-b48510769bf9 |
 
-Register with the Chainguard organization UID. Verify the public repository, MIT license, PR history and video links in a private window. Include specific feedback from actual hosted runs and describe what changed during the event. Check the [event page](https://www.wemakedevs.org/hackathons/checkmate) for final requirements.
+**Portability**  We copied only .chainguard/ci.yaml into a fresh Git repository. Validation passed without edits. A separate automated test runs the embedded Python scanner against a temporary repository without the source CLI. Both hosted rehearsals ran in FalseGreen itself.
 
-## Submission draft | Rook
+## Feedback for Chainguard
 
-FalseGreen helps Python teams review agent-written tests. It compares syntax trees across a pull request to flag newly introduced assertions that can pass when the feature is broken. It never imports the code under review. Each finding points to a line and suggests a repair.
+The hosted error named the exact file and line, so the repair was easy to verify on the same PR. Offline validation caught an unsupported Python file under .chainguard. Embedding the scanner made installation simpler. The Windows package manager installed a version without the checks command. An explicit minimum CLI version and a Windows upgrade example in onboarding would have saved us time.
 
-### Pre-event evidence and platform feedback
+## Event-week plan | January 28-31, 2027
 
-We connected a private GitHub repository to Chainguard Checks and ran [practice PR #1](https://github.com/khoorafaat/FalseGreen/pull/1) on December 29, 2026. The initial hosted run ad0d84d1-0fce-4fc3-8dd4-d6f1b9ebc38b failed with FG03. Run 36c05b23-9108-4cbe-8a45-582559c09d2a passed after the repair. The video is a captioned replay of those results.
+The [event rules](https://www.wemakedevs.org/hackathons/checkmate) require significant updates during the hackathon and a PR from that period. Disclose the baseline above. These steps remain outstanding.
 
-Offline validation caught an unsupported Python file under .chainguard. Moving it to tools resolved the error. The hosted failure output included the exact file, line and suggested fix. On Windows the WinGet build lacked the checks command, so we needed the current official binary. A version check in the setup guide would help.
-
-Before submitting, replace the rehearsal evidence with the new event-week PR and video, describe the substantial changes, and verify public access.
+1. Build a new comparison that detects when an agent replaces a specific assertion with a weaker one in the same test. Start with an exact expected value becoming a non-None check on the same expression. Account for renamed variables, helper extraction and legitimately changed requirements. Report both the old and new expectation.
+2. Add positive and negative regression fixtures. Test the standalone workflow on a separate project and record setup changes and false positives.
+3. After shipping that rule, open a fresh PR where a wrong but non-None result passes the weakened test. Save the failed run. Restore the meaningful assertion, fix the implementation and verify a passing run on the same PR.
+4. Record the new failure, file annotation, fix and passing result in under three minutes. Include the intended audience and one-file installation. Verify anonymous access to the PR, video and repo.
+5. Submit under Rook with the event-week PR and video, this feedback and a dated summary of what changed. Keep the December rehearsals labeled as pre-event work.
