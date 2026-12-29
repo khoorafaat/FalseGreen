@@ -1,0 +1,12 @@
+# Required by default. Add advisory: true under falsegreen for a trial.
+version: 1
+environment:
+  packages: [bash, git, python-3.13]
+checks:
+  falsegreen:
+    description: Catch new Python assertions that cannot detect regressions.
+    shell: bash
+    timeout: 3m
+    script: |
+      set -euo pipefail
+      python3.13 -I tools/falsegreen.py
