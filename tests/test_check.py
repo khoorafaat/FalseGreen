@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 import subprocess
@@ -25,29 +26,58 @@ class Integration(unittest.TestCase):
     def scan(self, status, *args):
         env = os.environ.copy()
         env.pop("CHAINGUARD_BASE_REVISION", None)
-        result = subprocess.run([sys.executable, "-I", SCRIPT, *args], cwd=self.root,
-                                env=env, capture_output=True, text=True)
-        self.assertEqual(result.returncode, status, result.stderr + result.stdout)
+        result = subprocess.run(
+            [sys.executable, "-I", SCRIPT, *args],
+            cwd=self.root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            result.returncode,
+            status,
+            result.stderr + result.stdout,
+        )
         return result.stdout
 
     def test_empty(self):
         self.assertIn("0 Python", self.scan(0))
 
     def test_rules(self):
-        self.write("raise Exception()\nassert (ok, 'why')\nself.assertTrue(ok or 'why')\nself.assertIsNotNone(x == y)")
+        self.write(
+            "raise Exception()\n"
+            "assert (ok, 'why')\n"
+            "self.assertTrue(ok or 'why')\n"
+            "self.assertIsNotNone(x == y)"
+        )
         out = self.scan(1)
+
         for n, rule in enumerate(["FG01", "FG02", "FG03"], 2):
-            self.assertIn(f"file=test cart.py,line={n},title=FalseGreen {rule}", out)
+            self.assertIn(
+                f"file=test cart.py,line={n},title=FalseGreen {rule}",
+                out,
+            )
 
     def test_valid(self):
-        self.write("assert ok, 'why'\nassert (x, y) == expected\nassert x or y\nassert [*xs]")
+        self.write(
+            "assert ok, 'why'\n"
+            "assert (x, y) == expected\n"
+            "assert x or y\n"
+            "assert [*xs]"
+        )
         self.scan(0)
 
     def test_baseline(self):
         self.write("assert True")
-        self.git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
+        self.git(
+            "-c", "user.name=Fixture",
+            "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "base",
+        )
+
         self.write("# moved\nassert True")
         self.scan(0, "--base", "HEAD")
+
         self.write("assert True\nassert True")
         self.assertIn("1 finding", self.scan(1, "--base", "HEAD"))
 
@@ -63,11 +93,20 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.scan(1).count("::error "), 50)
 
     def test_missing_mock_call(self):
-        self.write("from unittest.mock import Mock as Spy\ndef test_mail():\n    send = Spy()\n    send.assert_called_once")
+        self.write(
+            "from unittest.mock import Mock as Spy\n"
+            "def test_mail():\n"
+            "    send = Spy()\n"
+            "    send.assert_called_once"
+        )
         self.assertIn("line=4,title=FalseGreen FG04", self.scan(1))
 
     def test_mock_module(self):
-        self.write("import unittest.mock as m\nnotify = m.AsyncMock()\nnotify.assert_awaited_once")
+        self.write(
+            "import unittest.mock as m\n"
+            "notify = m.AsyncMock()\n"
+            "notify.assert_awaited_once"
+        )
         self.assertIn("FG04", self.scan(1))
 
     def test_real_calls_and_unrelated_methods(self):
@@ -84,26 +123,118 @@ def test_shadow(mock):
         self.scan(0)
 
     def test_mock_binding_change(self):
-        self.write("from unittest.mock import Mock\nx = Other()\nx.assert_called")
-        self.git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
-        self.write("from unittest.mock import Mock\nx = Mock()\nx.assert_called")
+        self.write(
+            "from unittest.mock import Mock\n"
+            "x = Other()\n"
+            "x.assert_called"
+        )
+        self.git(
+            "-c", "user.name=Fixture",
+            "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "base",
+        )
+
+        self.write(
+            "from unittest.mock import Mock\n"
+            "x = Mock()\n"
+            "x.assert_called"
+        )
         self.assertIn("FG04", self.scan(1, "--base", "HEAD"))
 
     def test_unchanged_files_skipped(self):
         self.write("assert (")
-        self.git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
+        self.git(
+            "-c", "user.name=Fixture",
+            "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "base",
+        )
         self.assertIn("0 Python", self.scan(0, "--base", "HEAD"))
 
     def test_workflow_is_portable(self):
         import runpy
         import textwrap
-        workflow = (SCRIPT.parents[1] / ".chainguard/ci.yaml").read_text(encoding="utf8")
-        self.assertEqual(workflow, runpy.run_path(str(SCRIPT.with_name("build_check.py")))["render"]())
-        source = textwrap.dedent(workflow.split("<<'FALSEGREEN_PY'\n")[1].split("\n      FALSEGREEN_PY")[0])
+
+        workflow = (
+            SCRIPT.parents[1] / ".chainguard/ci.yaml"
+        ).read_text(encoding="utf8")
+
+        self.assertEqual(
+            workflow,
+            runpy.run_path(
+                str(SCRIPT.with_name("build_check.py"))
+            )["render"](),
+        )
+
+        source = textwrap.dedent(
+            workflow.split("<<'FALSEGREEN_PY'\n")[1]
+            .split("\n      FALSEGREEN_PY")[0]
+        )
+
         self.write("assert True")
+
         env = os.environ.copy()
         env.pop("CHAINGUARD_BASE_REVISION", None)
-        result = subprocess.run([sys.executable, "-I", "-"], input=source, text=True,
-                                capture_output=True, cwd=self.root, env=env)
+
+        result = subprocess.run(
+            [sys.executable, "-I", "-"],
+            input=source,
+            text=True,
+            capture_output=True,
+            cwd=self.root,
+            env=env,
+        )
+
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("FG01", result.stdout)
+
+    def test_assertion_weakening(self):
+        original_code = """
+def test_price():
+    price = 100
+    assert price == 100
+"""
+        self.write(original_code)
+
+        self.git(
+            "-c", "user.name=Fixture",
+            "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "base",
+        )
+
+        modified_code = """
+def test_price():
+    price = 100
+    assert price is not None
+"""
+        self.write(modified_code)
+
+        output = self.scan(1, "--base", "HEAD")
+        self.assertIn("FG05", output)
+
+    def test_assertion_not_weakened(self):
+        original_code = """
+def test_price():
+    price = 100
+    assert price == 100
+"""
+        self.write(original_code)
+
+        self.git(
+            "-c", "user.name=Fixture",
+            "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "base",
+        )
+
+        modified_code = """
+def test_price():
+    price = 100
+    assert price == 100
+"""
+        self.write(modified_code)
+
+        output = self.scan(0, "--base", "HEAD")
+        self.assertNotIn("FG05", output)
+
+
+if __name__ == "__main__":
+    unittest.main()
