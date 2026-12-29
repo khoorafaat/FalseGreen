@@ -12,6 +12,18 @@ Python sees a nonempty tuple. Even when the comparison returns False, the tuple 
 assert discount(100) == 90, "wrong price"
 ```
 
+## Rook track | Can a $0 refund pass a $100 test?
+
+[Watch the 48-second captioned replay](FalseGreen-demo.mp4) or inspect [practice PR #1](https://github.com/khoorafaat/FalseGreen/pull/1). This is a simulated agent edit from December 29, 2026.
+
+| Commit | Local unittest | Hosted FalseGreen |
+| --- | --- | --- |
+| [46f45ec](https://github.com/khoorafaat/FalseGreen/commit/46f45ec) | All 8 passed | Failed with FG03 at tests/test_refund.py line 11 |
+| [daf7fa5](https://github.com/khoorafaat/FalseGreen/commit/daf7fa5) | All 8 passed | Passed |
+
+The first test asked whether the result of a comparison was different from None. Even False met that condition. When we changed the assertion to compare the amount directly, unittest reported `0 != 100`. Returning the amount fixed the regression.
+
+
 ## See it in a minute
 
 Run from the repository root with Git and Python 3.12 or 3.13.

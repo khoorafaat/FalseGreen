@@ -19,3 +19,15 @@ Target the coding agent track. Disclose this pre-event Python scanner, demo and 
 ## Submission
 
 Register with the Chainguard organization UID. Verify the public repository, MIT license, PR history and video links in a private window. Include specific feedback from actual hosted runs and describe what changed during the event. Check the [event page](https://www.wemakedevs.org/hackathons/checkmate) for final requirements.
+
+## Submission draft | Rook
+
+FalseGreen helps Python teams review agent-written tests. It compares syntax trees across a pull request to flag newly introduced assertions that can pass when the feature is broken. It never imports the code under review. Each finding points to a line and suggests a repair.
+
+### Pre-event evidence and platform feedback
+
+We connected a private GitHub repository to Chainguard Checks and ran [practice PR #1](https://github.com/khoorafaat/FalseGreen/pull/1) on December 29, 2026. The initial hosted run ad0d84d1-0fce-4fc3-8dd4-d6f1b9ebc38b failed with FG03. Run 36c05b23-9108-4cbe-8a45-582559c09d2a passed after the repair. The video is a captioned replay of those results.
+
+Offline validation caught an unsupported Python file under .chainguard. Moving it to tools resolved the error. The hosted failure output included the exact file, line and suggested fix. On Windows the WinGet build lacked the checks command, so we needed the current official binary. A version check in the setup guide would help.
+
+Before submitting, replace the rehearsal evidence with the new event-week PR and video, describe the substantial changes, and verify public access.
